@@ -92,14 +92,26 @@ class FormCrshieldCest
         $I->waitForText('SUCCESS', self::TIMEOUT);
     }
 
+    public function nonceIsNotFetchedBeforeSubmit(\AcceptanceTester $I): void
+    {
+        $I->amOnPage('simple-form');
+        $this->waitForCalculatedResponse($I);
+        // The field must still contain the initial challenge (4th segment is the delay, not a nonce)
+        $I->waitForJS(
+            'return atob(document.querySelector(\'[id$="-cr-field"]\').value).split("|")[3].length < 64;',
+            1
+        );
+    }
+
     /**
-     * Waits until FormCrShield.js has set the response including the nonce
+     * Waits until FormCrShield.js has calculated the response (delay passed). The nonce is fetched and
+     * attached when the form is submitted.
      */
     private function waitForCalculatedResponse(\AcceptanceTester $I): void
     {
         $I->waitForJS(
             'const field = document.querySelector(\'[id$="-cr-field"]\');'
-            . 'return field !== null && atob(field.value).split("|")[3]?.length === 64;',
+            . 'return field !== null && field.getAttribute("data-cr-state") === "solved";',
             self::TIMEOUT
         );
     }

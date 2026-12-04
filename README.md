@@ -26,8 +26,9 @@ delay for the JavaScript response calculation can be defined in the extension se
 
 In addition to the calculated response, every submission requires a **single-use nonce** ("number used
 once"). The nonce is issued by an uncached endpoint (a PSR-15 middleware listening on the fixed route
-`/form-crshield/nonce`), fetched by the included JavaScript and attached to the challenge/response field. On
-the first successful validation the nonce is invalidated, so a solved challenge can not be replayed for
+`/form-crshield/nonce`), fetched by the included JavaScript when the form is submitted and attached to the
+challenge/response field. Failed requests (network or server errors) are retried. On the first successful
+validation the nonce is invalidated, so a solved challenge can not be replayed for
 multiple (spam) submissions.
 
 The nonce can not be part of the form output itself, because forms are usually rendered from the page cache
@@ -159,9 +160,10 @@ Defines the obfuscation method used for the challenge/response calculation. Poss
 ### nonceLifetime
 
 Defines the lifetime in seconds of a single-use nonce and of the verification token. The minimum value is
-`60` seconds, the default value is `3600` seconds. A nonce is fetched when the page containing the form is
-loaded, so the lifetime should be long enough to fill out the form. If a form session takes longer than the
-lifetime, the challenge must be solved again. Note that the challenge response itself additionally expires
+`60` seconds, the default value is `3600` seconds. A nonce is fetched right before the form is submitted, so
+the time a user needs to fill out the form does not count against the nonce lifetime. The verification token
+is renewed with every form step. If the time between two form steps exceeds the lifetime, the challenge must
+be solved again. Note that the challenge response itself additionally expires
 with the (HMAC protected) page expiration time.
 
 ## Logging
@@ -178,6 +180,44 @@ $GLOBALS['TYPO3_CONF_VARS']['LOG']['Derhansen']['FormCrshield']['writerConfigura
 ];
 ```
 
+## Forms submitted by JavaScript (AJAX)
+
+The included JavaScript intercepts the regular form submission, fetches a single-use nonce, attaches it to
+the challenge/response field and then submits the form. If the form is submitted by another script (e.g.
+using `fetch()` and `FormData`), this handling must be disabled for the form and the script must attach the
+nonce itself before the form data is read:
+
+1. Add the attribute `data-crshield-submit="manual"` to the `<form>` element (e.g. in a custom form
+   template, or by JavaScript before the form is submitted).
+2. Call `window.FormCrShield.prepare(form)` in the submit handler and wait for the returned promise before
+   reading the form data.
+
+```js
+form.addEventListener('submit', async event => {
+  event.preventDefault()
+  await window.FormCrShield.prepare(form)
+  const response = await fetch(form.action, { method: 'POST', body: new FormData(form, event.submitter) })
+  // ...
+})
+```
+
+`prepare()` resolves `true` if a nonce has been attached or the form does not contain a challenge/response
+field (e.g. later steps of a multi-step form), and `false` if no nonce could be attached (configured delay
+not passed yet or nonce endpoint not reachable). A submission without nonce is rejected by the server, so the
+result can be used to show a message to the user. Every call fetches a new nonce, so call `prepare()` once
+per submission.
+
+If the form is replaced by the server response (e.g. the form is redisplayed after a validation error), call
+`window.FormCrShield.init()` after the new form has been inserted, so the new challenge/response field is
+processed. Already processed fields are skipped.
+
+Without `data-crshield-submit="manual"`, both the included JavaScript and the custom script submit the
+form, which results in a submission without nonce (rejected) and a second regular submission.
+
+The API does not weaken the protection: it only uses the public nonce endpoint and the challenge that is
+already part of the page, and every submission is still validated server side (response, expiration and
+single-use nonce).
+
 ## Usage in own extensions
 
 The extension provides the service `ChallengeResponseService` which can be used to retrieve and validate
@@ -193,6 +233,32 @@ snippet to implement the challenge/response protection in their own forms (e.g. 
 | 3.x     | 13.x        | 8.2 - 8.5 | Features, Bugfixes, Security Updates |
 | 2.x     | 13.x        | 8.2 - 8.4 | Features, Bugfixes, Security Updates |
 | 1.x     | 10.4 - 12.4 | 7.2 - 8.4 | Security Updates                     |
+
+### Breaking changes in version 5
+
+Version 5 adds the single-use nonce and the verification token (see "How does it work?"). When upgrading
+from version 4, the following must be considered:
+
+* **Flush all page caches after the upgrade**, including external caches (e.g. static file caches, reverse
+  proxies or CDNs). Pages rendered by version 4 do not contain the nonce endpoint URL, so forms on these
+  pages can not be submitted anymore.
+* **Form sessions in progress** at the time of the upgrade (e.g. a user in the middle of a multi-step form)
+  may be rejected, since the verification of version 4 is not accepted anymore. The user must reload the
+  form.
+* **The nonce endpoint `/form-crshield/nonce` must be reachable** by the browser. Make sure it is not
+  blocked by a web application firewall or by a Content Security Policy (`connect-src`). The endpoint is
+  rate limited (see "Nonce endpoint rate limit").
+* **Forms submitted by JavaScript (AJAX) need to be adapted.** In version 4, a script could submit the form
+  without any changes, since the solved response was already part of the form. In version 5, the nonce is
+  fetched when the form is submitted, so the script must use `data-crshield-submit="manual"` and
+  `window.FormCrShield.prepare(form)` (see "Forms submitted by JavaScript (AJAX)").
+* **Changed response format for 3rd party extensions** using `ChallengeResponseService`. The response must
+  contain a nonce as 4th segment (`method|expiration|response|nonce`), otherwise `isValidResponse()`
+  returns `false`. The challenge/response field must contain the attribute `data-nonce-url` with the URL of
+  the nonce endpoint, so the included JavaScript can fetch a nonce.
+* **New cache `formcrshield`** for nonces and verification tokens. It uses the file backend by default, so no
+  database changes are required. It is recommended to enable the *Caching framework garbage collection*
+  scheduler task for this cache (see "Nonce cache backend").
 
 ## Reporting a Vulnerability
 
