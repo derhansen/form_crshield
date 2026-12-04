@@ -6,3 +6,4 @@ var
 .Build/public
 .Build/vendor
 .Build/composer.lock
+!/Tests/Acceptance/Fixtures/config

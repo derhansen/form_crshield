@@ -46,6 +46,7 @@ return [
             'crJavaScriptDelay' => '3',
             'minimumPageExpirationTime' => '900',
             'obfuscationMethod' => '1',
+            'replayProtection' => '0',
         ],
     ],
     'FE' => [

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xliff version="1.2" xmlns="urn:oasis:names:tc:xliff:document:1.2">
+	<file source-language="en" datatype="plaintext" original="EXT:form_crshield/Resources/Private/Language/locallang.xlf" product-name="form_crshield">
+		<header/>
+		<body>
+			<trans-unit id="replayProtection.rejected" resname="replayProtection.rejected">
+				<source>The form submission could not be validated and has been rejected as possible spam. Please try again or contact the site administrator.</source>
+			</trans-unit>
+		</body>
+	</file>
+</xliff>

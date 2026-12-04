@@ -8,3 +8,5 @@
 	additionalPageExpirationTime = 3600
 # cat=settings/enable/40; type=options[ROT13 (default)=1,Reverse String=2]; label=Obfuscation method
 	obfuscationMethod = 1
+# cat=settings/enable/50; type=boolean; label=Replay protection: Require a single-use nonce for the final form submission, so a submission can not be replayed (see README.md)
+	replayProtection = 0

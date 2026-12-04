@@ -22,7 +22,7 @@ jobs:
           --health-retries=20
 
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
 
       - name: Set up PHP Version
         uses: shivammathur/setup-php@v2
@@ -42,7 +42,7 @@ jobs:
           composer validate
 
       - name: Cache dependencies
-        uses: actions/cache@v3
+        uses: actions/cache@v6
         with:
           path: ~/.composer/cache
           key: dependencies-composer-${{ hashFiles('composer.json') }}
@@ -85,14 +85,27 @@ jobs:
           while ! nc -z 127.0.0.1 8888 </dev/null; do echo Waiting for PHP server to start...; sleep 1; done
 
       - name: Codeception Acceptance Tests with phpbrowser (no JavaScript)
-        run: .Build/vendor/bin/codecept run acceptance --env=github-actions -c .Build/Acceptance/AcceptanceTestsPhpBrowser.yml --html
+        run: .Build/vendor/bin/codecept run acceptance --env=github-actions -c .Build/Acceptance/AcceptanceTestsPhpBrowser.yml --skip-group replay-protection --html
 
       - name: Codeception Acceptance Tests with chrome (JavaScript enabled)
-        run: .Build/vendor/bin/codecept run acceptance --env=github-actions -c .Build/Acceptance/AcceptanceTestsChrome.yml --html
+        run: .Build/vendor/bin/codecept run acceptance --env=github-actions -c .Build/Acceptance/AcceptanceTestsChrome.yml --skip-group replay-protection --html
+
+      - name: Restart PHP webserver with enabled replay protection
+        run: |
+          pkill -f "php -S 0.0.0.0:8888" || true
+          .Build/vendor/bin/typo3 cache:flush
+          FORM_CRSHIELD_REPLAY_PROTECTION=1 php -S 0.0.0.0:8888 -t .Build/public/ &> php-replay-protection.log &
+          while ! nc -z 127.0.0.1 8888 </dev/null; do echo Waiting for PHP server to start...; sleep 1; done
+
+      - name: Codeception Acceptance Tests with phpbrowser and replay protection (no JavaScript)
+        run: .Build/vendor/bin/codecept run acceptance --env=github-actions -c .Build/Acceptance/AcceptanceTestsPhpBrowser.yml --skip-group no-replay-protection --html
+
+      - name: Codeception Acceptance Tests with chrome and replay protection (JavaScript enabled)
+        run: .Build/vendor/bin/codecept run acceptance --env=github-actions -c .Build/Acceptance/AcceptanceTestsChrome.yml --skip-group no-replay-protection --html
 
       - name: Upload Codeception output
         if: ${{ always() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: codeception-results
           path: |
@@ -101,10 +114,11 @@ jobs:
 
       - name: Upload logs
         if: ${{ failure() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: typo3-log
           path: |
             .Build/var/log/
             php.log
+            php-replay-protection.log
             selenium-server.log

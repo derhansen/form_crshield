@@ -1,0 +1,9 @@
+name: derhansen/form-crshield
+label: 'Challenge/response spambot protection'
+priority: 50
+
+prototypes:
+  standard:
+    finishersDefinition:
+      CrShieldReplayProtection:
+        implementationClassName: Derhansen\FormCrshield\Domain\Finishers\ReplayProtectionFinisher
