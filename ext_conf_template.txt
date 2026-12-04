@@ -10,3 +10,5 @@
 	obfuscationMethod = 1
 # cat=settings/enable/50; type=integer; label=Lifetime in seconds of a single-use nonce and the verification token (minimum 60)
 	nonceLifetime = 3600
+# cat=settings/enable/60; type=integer; label=Probability in percent (0-100) for a garbage collection of expired nonces on a nonce request (0 disables it)
+	garbageCollectionProbability = 1

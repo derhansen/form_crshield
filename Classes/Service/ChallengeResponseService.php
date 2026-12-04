@@ -28,6 +28,15 @@ final class ChallengeResponseService
         protected readonly FrontendInterface $nonceCache
     ) {}
 
+    /**
+     * Removes expired nonces and verification tokens from the cache
+     */
+    public function collectGarbage(): void
+    {
+        $this->nonceCache->collectGarbage();
+        $this->logger->debug('Nonce cache garbage collection executed');
+    }
+
     public function createNonce(): string
     {
         $nonce = $this->random->generateRandomHexString(64);

@@ -37,7 +37,9 @@ fresh, per-client nonce through an uncached endpoint solves this while keeping t
 
 Nonces are persisted using the TYPO3 caching framework (cache identifier `formcrshield`). The lifetime of a
 nonce is defined server side (extension setting `nonceLifetime`) and can not be influenced by the client.
-Expired nonces are rejected and removed from storage by the caching framework garbage collection. The nonce
+Expired nonces are rejected and removed from storage by a randomly triggered garbage collection on nonce
+requests (extension setting `garbageCollectionProbability`) or by the caching framework garbage collection
+scheduler task. The nonce
 endpoint is rate limited per client IP to prevent abuse. Note that the endpoint is not a spam vector on its
 own: to get a submission accepted, a client still needs a valid page-bound challenge response AND a
 single-use nonce.
@@ -93,8 +95,10 @@ A modern webbrowser is required to run the JavaScript. Internet Explorer < 11 is
 Just install the extension on your TYPO3 website using composer or the TYPO3 extension manager.
 No further configuration is required.
 
-It is recommended to enable the *Caching framework garbage collection* scheduler task to clean up expired
-nonces.
+Expired nonces and verification tokens are removed by a garbage collection, which is randomly triggered on
+nonce requests (see `garbageCollectionProbability`). On websites with many forms, it is recommended to enable
+the *Caching framework garbage collection* scheduler task for the `formcrshield` cache instead and to set
+`garbageCollectionProbability` to `0`.
 
 ### Nonce cache backend
 
@@ -165,6 +169,16 @@ the time a user needs to fill out the form does not count against the nonce life
 is renewed with every form step. If the time between two form steps exceeds the lifetime, the challenge must
 be solved again. Note that the challenge response itself additionally expires
 with the (HMAC protected) page expiration time.
+
+### garbageCollectionProbability
+
+Defines the probability in percent (`0` - `100`), that a request to the nonce endpoint triggers the garbage
+collection of the nonce cache. The garbage collection only removes expired nonces and verification tokens,
+valid ones are kept. Only one garbage collection runs at a time. The default value is `1`, so on average
+every 100th nonce request cleans up the cache. Set the value to `0` to disable the garbage collection on nonce
+requests, e.g. if the *Caching framework garbage collection* scheduler task is used for the `formcrshield`
+cache. Note that the garbage collection of the file backend reads all cache entries, so a high value may slow
+down nonce requests if the cache contains many entries.
 
 ## Logging
 
@@ -257,8 +271,9 @@ from version 4, the following must be considered:
   returns `false`. The challenge/response field must contain the attribute `data-nonce-url` with the URL of
   the nonce endpoint, so the included JavaScript can fetch a nonce.
 * **New cache `formcrshield`** for nonces and verification tokens. It uses the file backend by default, so no
-  database changes are required. It is recommended to enable the *Caching framework garbage collection*
-  scheduler task for this cache (see "Nonce cache backend").
+  database changes are required. Expired entries are removed by a randomly triggered garbage collection
+  (extension setting `garbageCollectionProbability`) or by the *Caching framework garbage collection*
+  scheduler task (see "Installation").
 
 ## Reporting a Vulnerability
 
